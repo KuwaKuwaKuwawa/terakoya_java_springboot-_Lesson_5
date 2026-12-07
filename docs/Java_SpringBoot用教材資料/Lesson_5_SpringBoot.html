@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson_5 - Java・Spring Bootで管理アプリを作成しよう</title>
+<style>
+*{box-sizing:border-box}body{font-family:"Segoe UI",Meiryo,sans-serif;background:#1e1e2e;color:#cdd6f4;line-height:1.75;margin:0;padding:24px}main{max-width:1050px;margin:auto}h1{color:#ffcc00;border-bottom:2px solid #ffcc00;padding-bottom:8px;font-size:2rem}h2{color:#89b4fa;border-bottom:1px solid #89b4fa;padding-bottom:6px;margin-top:2.2em}h3{color:#f38ba8;margin-top:1.6em}h4{color:#cba6f7}strong{color:#f38ba8}a{color:#fab387}code{font-family:Consolas,"Courier New",monospace;background:#313244;color:#f9e2af;padding:2px 5px;border-radius:4px}pre{overflow:auto;background:#f5f5f5;color:#333;padding:16px;border-radius:6px;border:1px solid #d6d6d6;line-height:1.5}pre code{background:transparent;color:#333;padding:0;white-space:pre}table{border-collapse:collapse;width:100%;margin:12px 0;display:block;overflow-x:auto}th,td{border:1px solid #45475a;padding:8px 12px;text-align:left}th{background:#585b70}blockquote{border-left:4px solid #fab387;background:#313244;color:#fab387;padding:10px 14px;margin:16px 0}li{margin:.25em 0}.note{border-left:4px solid #89b4fa;background:#313244;padding:12px 16px;border-radius:4px}.answer{margin:12px 0;padding:12px;border:1px solid #585b70;border-radius:6px}summary{cursor:pointer;color:#fab387;font-weight:bold}.small{font-size:.92em;color:#a6adc8}.toc{background:#313244;padding:16px;border-radius:8px}.toc a{text-decoration:none}
+</style>
+</head>
+<body><main>
+<h1>Java（Spring Boot）を使って、管理アプリを作成しよう!!</h1>
+
+<h2>1. 課題の概要</h2>
+<h3>目的</h3>
+<p>これまでの Lesson で学習した Java / Spring Boot の知識を使い、<strong>問い合わせ管理アプリ</strong>を作成してください。</p>
+<p>問い合わせ情報を画面から登録・一覧表示・編集・削除できるようにします。画面から入力したデータを Spring Boot で受け取り、Service を経由して Repository からデータベースに保存・取得する、一連の処理を実装しましょう。</p>
+
+<h3>完成イメージ</h3>
+<ul>
+<li>問い合わせ一覧画面で、登録済みの問い合わせを確認できる。</li>
+<li>新しい問い合わせを登録できる。</li>
+<li>登録済みの問い合わせの内容や対応状況を変更できる。</li>
+<li>不要になった問い合わせを削除できる。</li>
+</ul>
+<blockquote>
+<p><strong>題材について</strong>：金融系システムの業務をイメージした練習用アプリです。実在する顧客情報・口座情報・個人情報・認証情報は使用せず、架空のデータだけを登録してください。</p>
+</blockquote>
+
+<h2>2. 使用技術・開発方針</h2>
+<table>
+<thead><tr><th>区分</th><th>使用する技術・ルール</th></tr></thead>
+<tbody>
+<tr><td>プログラミング言語</td><td>Java</td></tr>
+<tr><td>フレームワーク</td><td>Spring Boot（Gradle）</td></tr>
+<tr><td>画面</td><td>Thymeleaf</td></tr>
+<tr><td>画面デザイン</td><td>Bootstrap 5</td></tr>
+<tr><td>データアクセス</td><td>Spring Data JPA</td></tr>
+<tr><td>データベース</td><td>H2（Lesson 4 と同じ設定を利用）</td></tr>
+<tr><td>画面遷移</td><td>Controller から Thymeleaf の画面を返す方式</td></tr>
+</tbody>
+</table>
+<div class="note">
+<strong>今回の重要ルール</strong><br>
+React や Python（FastAPI）は使用しません。Java + Spring Boot の1つのアプリケーションとして作成します。画面とサーバー間の連携には Thymeleaf のフォーム送信を使用し、axios や CORS の設定は行いません。
+</div>
+
+<h2>3. フォルダ構成</h2>
+<p>Lesson 4 までに作成したフォルダ構成を<strong>変更しないでください</strong>。新しい階層（Controller / Service / Repository / Model 以外の独自パッケージなど）は追加せず、既存の各クラスを利用して実装します。</p>
+<pre><code class="language-text">springboot-app
+├── build.gradle
+├── README.md
+└── src
+    ├── main
+    │   ├── java/com/example/demo
+    │   │   ├── DemoApplication.java
+    │   │   ├── controller
+    │   │   │   ├── HelloController.java
+    │   │   │   └── InquiryController.java   ← 必要に応じて作成
+    │   │   ├── service
+    │   │   │   └── InquiryService.java      ← 作成
+    │   │   ├── repository
+    │   │   │   └── InquiryRepository.java   ← 作成
+    │   │   └── model
+    │   │       └── Inquiry.java             ← 作成
+    │   └── resources
+    │       ├── application.yml
+    │       └── templates
+    │           ├── hello.html
+    │           ├── inquiries.html           ← 作成
+    │           └── inquiry-form.html        ← 作成
+    └── test
+        └── java/com/example/demo
+</code></pre>
+<ul>
+<li>上記は今回の課題で使用するファイルの配置例です。既存の <code>DemoApplication.java</code> や <code>application.yml</code> は必要に応じて設定を確認してください。</li>
+<li>既存の <code>BookController</code> / <code>BookService</code> / <code>BookRepository</code> / <code>Book</code> は、今回の課題では変更せず、問い合わせ管理用のクラスを同じ各フォルダ内に作成する想定です。</li>
+<li><code>templates</code> は画面ファイルを置く場所です。Java のパッケージ構成は変更しません。</li>
+</ul>
+
+<h2>4. 作成するアプリケーションの仕様</h2>
+<h3>管理するデータ</h3>
+<p>問い合わせ1件につき、次の情報を管理します。</p>
+<table>
+<thead><tr><th>項目</th><th>型の例</th><th>必須</th><th>説明</th></tr></thead>
+<tbody>
+<tr><td>ID</td><td><code>Integer</code></td><td>自動採番</td><td>問い合わせを識別する番号</td></tr>
+<tr><td>タイトル</td><td><code>String</code></td><td>必須</td><td>問い合わせの件名</td></tr>
+<tr><td>カテゴリ</td><td><code>String</code></td><td>必須</td><td>例：操作方法、障害、その他</td></tr>
+<tr><td>内容</td><td><code>String</code></td><td>必須</td><td>問い合わせの詳細</td></tr>
+<tr><td>対応状況</td><td><code>String</code></td><td>必須</td><td>未対応 / 対応中 / 完了</td></tr>
+</tbody>
+</table>
+<p class="small">項目名・型は課題を進めるための指定です。画面上のラベルは、利用者が意味を理解しやすい表現にしてください。</p>
+
+<h2>5. フロントエンドの条件</h2>
+<p>Thymeleaf と Bootstrap を使用して、利用者が操作しやすい画面を作成してください。</p>
+<ol>
+<li><strong>Thymeleaf を利用すること</strong>（HTML に <code>th:text</code>、<code>th:each</code>、<code>th:action</code> などを使用する）。</li>
+<li><strong>Bootstrap 5 を利用すること</strong>（CDN を使用してよい）。</li>
+<li><strong>問い合わせ一覧画面を作成すること</strong>（ID、タイトル、カテゴリ、対応状況を表示する）。</li>
+<li><strong>問い合わせ登録フォームを作成すること</strong>（タイトル、カテゴリ、内容、対応状況を入力できる）。</li>
+<li><strong>問い合わせ編集フォームを作成すること</strong>（既存の情報を初期表示し、内容を変更できる）。</li>
+<li><strong>削除操作を画面から実行できること</strong>（対象の問い合わせが分かるように表示する）。</li>
+<li><strong>登録・編集・削除の完了後は一覧画面へ戻ること</strong>（リダイレクトを利用する）。</li>
+<li><strong>入力値が画面に正しく反映されること</strong>（登録後・編集後に一覧で確認できる）。</li>
+</ol>
+
+<h3>画面の構成例</h3>
+<table>
+<thead><tr><th>画面</th><th>表示・操作する内容</th></tr></thead>
+<tbody>
+<tr><td>問い合わせ一覧</td><td>問い合わせ一覧、新規登録画面へのリンク、編集ボタン、削除ボタン</td></tr>
+<tr><td>問い合わせ登録</td><td>タイトル・カテゴリ・内容・対応状況の入力欄、登録ボタン、戻るリンク</td></tr>
+<tr><td>問い合わせ編集</td><td>既存データの表示、各項目の変更欄、更新ボタン、戻るリンク</td></tr>
+</tbody>
+</table>
+<blockquote>
+<p>画面の配置や色は自由です。ただし、登録・編集・削除の操作対象や入力項目が分かりやすい画面にしてください。</p>
+</blockquote>
+
+<h2>6. バックエンドの条件</h2>
+<p>Controller / Service / Repository / Model の役割を意識し、処理を適切に分けて実装してください。</p>
+<ol>
+<li><strong>Java を利用すること</strong>。</li>
+<li><strong>Spring Boot で Web アプリケーションを作成すること</strong>。</li>
+<li><strong>Spring Data JPA を利用すること</strong>（Repository からデータベースを操作する）。</li>
+<li><strong>H2 データベースを利用すること</strong>（Lesson 4 の接続設定を引き継いでよい）。</li>
+<li><strong>CRUD（登録・取得・更新・削除）を実装すること</strong>。</li>
+<li><strong>Controller は画面からのリクエストを受け取り、Service を呼び出すこと</strong>。</li>
+<li><strong>Service に業務処理を記述すること</strong>。Repository を直接呼び出す処理は Service にまとめる。</li>
+<li><strong>Repository は JpaRepository を継承すること</strong>。</li>
+<li><strong>Model は問い合わせ情報を表すこと</strong>。DB と対応させる場合は <code>@Entity</code> などを使用する。</li>
+</ol>
+
+<h3>各クラスの役割</h3>
+<table>
+<thead><tr><th>フォルダ</th><th>クラス例</th><th>役割</th></tr></thead>
+<tbody>
+<tr><td>Controller</td><td><code>InquiryController</code></td><td>URL と画面の制御。フォーム入力を受け取り、Service を呼び出す。</td></tr>
+<tr><td>Service</td><td><code>InquiryService</code></td><td>登録・検索・更新・削除などの処理をまとめる。</td></tr>
+<tr><td>Repository</td><td><code>InquiryRepository</code></td><td>DB への登録・取得・更新・削除を行う。</td></tr>
+<tr><td>Model</td><td><code>Inquiry</code></td><td>問い合わせ1件分のデータを保持する。</td></tr>
+</tbody>
+</table>
+
+<h3>実装する機能</h3>
+<table>
+<thead><tr><th>機能</th><th>処理の内容</th><th>実装時のポイント</th></tr></thead>
+<tbody>
+<tr><td>一覧表示（Read）</td><td>DB に登録されている問い合わせをすべて取得して表示する。</td><td><code>List&lt;Inquiry&gt;</code> で一覧を扱う。</td></tr>
+<tr><td>登録（Create）</td><td>フォームの入力値を受け取り、DB に新規登録する。</td><td>新規登録時の ID は DB の自動採番を利用する。</td></tr>
+<tr><td>編集（Update）</td><td>ID で対象データを取得し、入力された内容に更新する。</td><td>対象データが存在するか確認してから更新する。</td></tr>
+<tr><td>削除（Delete）</td><td>ID で対象データを指定して削除する。</td><td>削除対象の ID を正しく受け渡す。</td></tr>
+</tbody>
+</table>
+
+<h3>URL の設計例</h3>
+<table>
+<thead><tr><th>HTTP メソッド</th><th>URL 例</th><th>用途</th></tr></thead>
+<tbody>
+<tr><td>GET</td><td><code>/inquiries</code></td><td>一覧画面を表示する。</td></tr>
+<tr><td>GET</td><td><code>/inquiries/new</code></td><td>登録フォームを表示する。</td></tr>
+<tr><td>POST</td><td><code>/inquiries</code></td><td>新規登録する。</td></tr>
+<tr><td>GET</td><td><code>/inquiries/{id}/edit</code></td><td>編集フォームを表示する。</td></tr>
+<tr><td>POST</td><td><code>/inquiries/{id}/update</code></td><td>登録済みデータを更新する。</td></tr>
+<tr><td>POST</td><td><code>/inquiries/{id}/delete</code></td><td>登録済みデータを削除する。</td></tr>
+</tbody>
+</table>
+<p class="small">URL は設計例です。Spring MVC の <code>@GetMapping</code> / <code>@PostMapping</code> などを利用し、画面側のフォーム送信先と一致させてください。</p>
+
+<h2>7. 追加要件（余裕があれば挑戦）</h2>
+<p>基本機能が完成したら、次の機能にも挑戦してみましょう。</p>
+<ul>
+<li><strong>バリデーションを追加する</strong>：タイトル・カテゴリ・内容が未入力の場合は登録・更新できないようにする。</li>
+<li><strong>エラーハンドリングを実装する</strong>：存在しない ID を指定した場合に、適切なメッセージを表示する。</li>
+<li><strong>検索機能を追加する</strong>：タイトルやカテゴリを条件に問い合わせを絞り込む。</li>
+<li><strong>対応状況で絞り込む</strong>：「未対応」「対応中」「完了」から選択して一覧を表示する。</li>
+<li><strong>ページネーションを実装する</strong>：問い合わせ件数が多い場合に、複数ページに分けて表示する。</li>
+<li><strong>削除前の確認を追加する</strong>：JavaScript の confirm などで、誤操作を防止する。</li>
+<li><strong>テストを作成する</strong>：Service の登録・更新・削除などについて、JUnit を使ってテストする。</li>
+</ul>
+
+<h2>8. 完了条件（動作確認）</h2>
+<p>次の項目をすべて確認できたら、基本課題は完了です。</p>
+<ul>
+<li>アプリケーションがエラーなく起動する。</li>
+<li>問い合わせ一覧画面を表示できる。</li>
+<li>新しい問い合わせを登録でき、一覧に表示される。</li>
+<li>登録済みの問い合わせを編集でき、変更内容が一覧に反映される。</li>
+<li>登録済みの問い合わせを削除でき、一覧から消える。</li>
+<li>アプリケーションを再起動しても、登録したデータが DB に残っている。</li>
+<li>Controller / Service / Repository / Model の役割に沿って処理が分かれている。</li>
+<li>Lesson 4 までのフォルダ構成を変更していない。</li>
+</ul>
+
+<h2>9. 取り組む順番</h2>
+<ol>
+<li><strong>Model</strong>：問い合わせ情報を保持する <code>Inquiry</code> を作成する。</li>
+<li><strong>Repository</strong>：<code>JpaRepository</code> を継承した <code>InquiryRepository</code> を作成する。</li>
+<li><strong>Service</strong>：一覧取得・登録・更新・削除の処理を実装する。</li>
+<li><strong>Controller</strong>：画面表示とフォーム送信を受け取る処理を実装する。</li>
+<li><strong>Thymeleaf</strong>：一覧画面・登録画面・編集画面を作成する。</li>
+<li><strong>動作確認</strong>：CRUD と再起動後のデータ保持を確認する。</li>
+</ol>
+<blockquote>
+<p>最初からすべてを一度に作る必要はありません。一覧表示 → 登録 → 編集 → 削除の順番で、機能を1つずつ完成させていきましょう。</p>
+</blockquote>
+
+<hr>
+<h2>10. 今回の課題で意識してほしいこと</h2>
+<ul>
+<li>画面から入力された値が、どのように Controller → Service → Repository → DB と渡されるかを意識する。</li>
+<li>各クラスに役割を持たせ、Controller に DB 操作や複雑な処理を書かない。</li>
+<li>登録・更新・削除の後に、画面と DB の内容が一致していることを確認する。</li>
+<li>金融系システムでは、入力チェック・エラー時の扱い・データの整合性が重要になることを意識する。</li>
+</ul>
+<p>この課題を通じて、Java と Spring Boot を使った Web アプリケーションの基本的な開発の流れを身につけましょう！</p>
+
+</main></body>
+</html>
